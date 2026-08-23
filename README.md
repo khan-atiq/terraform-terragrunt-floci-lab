@@ -10,7 +10,7 @@ Test Terraform modules and Terragrunt hierarchy locally using [Floci](https://fl
 | Floci CLI   | Start/stop emulator              |
 | Terraform   | Module execution                 |
 | Terragrunt  | DRY config + remote state        |
-| AWS CLI v2  | Bootstrap S3/DynamoDB state      |
+| AWS CLI v2  | Bootstrap S3 state bucket        |
 
 Install Floci:
 
@@ -75,9 +75,9 @@ floci status
 source scripts/setup-env.sh
 ```
 
-### 3. Bootstrap remote state (S3 + DynamoDB lock)
+### 3. Bootstrap remote state (S3 + native lockfile)
 
-Terragrunt stores state in Floci S3. Bootstrap once:
+Terragrunt stores state in Floci S3 with `use_lockfile = true` (no DynamoDB). Bootstrap once:
 
 ```bash
 chmod +x scripts/*.sh
@@ -87,7 +87,6 @@ chmod +x scripts/*.sh
 This creates:
 
 - S3 bucket: `terraform-state-local`
-- DynamoDB table: `terraform-state-lock`
 
 ### 4. Plan and apply
 
@@ -157,7 +156,7 @@ terragrunt run --all apply --terragrunt-non-interactive --terragrunt-working-dir
 ## How Terragrunt hierarchy works
 
 1. **`root.hcl`** — Included by every stack via `find_in_parent_folders()`. Generates:
-   - `backend.tf` (S3 remote state + DynamoDB locking)
+   - `backend.tf` (S3 remote state + native lockfile)
    - `provider.tf` (Floci endpoints when `is_local = true`)
 2. **`live/local/env.hcl`** — Environment locals: `is_local`, endpoint URL, state bucket.
 3. **`live/local/us-east-1/region.hcl`** — Region locals.
@@ -171,7 +170,7 @@ Module code under `modules/` does not change. To target real AWS:
 1. Copy `live/local/` to `live/prod/` (stub already exists).
 2. Edit `live/prod/env.hcl`:
    - Set `is_local = false`
-   - Set real `aws_account_id`, `state_bucket`, `state_lock_table`
+   - Set real `aws_account_id` and `state_bucket`
 3. Bootstrap the prod state bucket/table in real AWS (once).
 4. Unset emulator variables (or use a separate AWS profile):
 

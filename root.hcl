@@ -10,8 +10,7 @@ locals {
   aws_region       = local.region_vars.locals.aws_region
   aws_account_id   = local.env_vars.locals.aws_account_id
   aws_endpoint     = local.env_vars.locals.aws_endpoint
-  state_bucket     = local.env_vars.locals.state_bucket
-  state_lock_table = local.env_vars.locals.state_lock_table
+  state_bucket = local.env_vars.locals.state_bucket
 
   common_tags = merge(
     local.env_vars.locals.common_tags,
@@ -24,7 +23,7 @@ locals {
 }
 
 # ---------------------------------------------------------------------------
-# Remote state — S3 + DynamoDB locking (works against Floci and real AWS)
+# Remote state — S3 with native lockfile (works against Floci and real AWS)
 # ---------------------------------------------------------------------------
 remote_state {
   backend = "s3"
@@ -36,15 +35,14 @@ remote_state {
 
   config = merge(
     {
-      bucket         = local.state_bucket
-      key            = "${path_relative_to_include()}/terraform.tfstate"
-      region         = local.aws_region
-      encrypt        = true
-      dynamodb_table = local.state_lock_table
+      bucket       = local.state_bucket
+      key          = "${path_relative_to_include()}/terraform.tfstate"
+      region       = local.aws_region
+      encrypt      = true
+      use_lockfile = true
     },
     local.is_local ? {
       endpoint                    = local.aws_endpoint
-      dynamodb_endpoint           = local.aws_endpoint
       skip_credentials_validation = true
       skip_metadata_api_check     = true
       skip_region_validation      = true

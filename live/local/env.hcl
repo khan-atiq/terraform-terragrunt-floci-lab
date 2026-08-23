@@ -6,8 +6,7 @@ locals {
   is_local         = true
   aws_account_id   = "000000000000"
   aws_endpoint     = get_env("AWS_ENDPOINT_URL", "http://localhost:4566")
-  state_bucket     = "terraform-state-local"
-  state_lock_table = "terraform-state-lock"
+  state_bucket = "terraform-state-local"
 
   common_tags = {
     Project = "terragrunt-floci-lab"
