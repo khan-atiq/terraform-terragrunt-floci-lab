@@ -1,4 +1,4 @@
-# Simple Floci + Terragrunt lab
+# Floci + Terragrunt lab
 
 Learn Terragrunt by deploying **VPC → Security Group → EC2** into a local AWS emulator ([Floci](https://floci.io/aws/#quickstart)). No real AWS account needed.
 
