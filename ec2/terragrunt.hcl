@@ -1,3 +1,10 @@
+# EC2 stack — one instance in the public subnet.
+# Depends on VPC (subnet) and Security Group.
+
+include "root" {
+  path = find_in_parent_folders("root.hcl")
+}
+
 terraform {
   source = "${get_repo_root()}/modules/ec2"
 }
@@ -6,7 +13,7 @@ dependency "vpc" {
   config_path = "../vpc"
 
   mock_outputs = {
-    public_subnet_ids = ["subnet-mock-public"]
+    public_subnet_ids = ["subnet-mock"]
   }
 
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]

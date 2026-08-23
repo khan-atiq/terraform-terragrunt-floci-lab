@@ -1,27 +1,44 @@
-# Local AWS Lab — Floci + Terraform + Terragrunt
+# Simple Floci + Terragrunt lab
 
-Test Terraform modules and Terragrunt hierarchy locally using [Floci](https://floci.io/aws/#quickstart), a fast open-source AWS emulator (LocalStack-compatible on port `4566`).
+Learn Terragrunt by deploying **VPC → Security Group → EC2** into a local AWS emulator ([Floci](https://floci.io/aws/#quickstart)). No real AWS account needed.
+
+## Layout
+
+```
+.
+├── root.hcl                 # Shared: Floci provider + S3 state backend
+├── vpc/terragrunt.hcl       # Creates VPC + subnets
+├── security-group/terragrunt.hcl
+├── ec2/terragrunt.hcl
+├── modules/                 # Terraform module code
+│   ├── vpc/
+│   ├── security-group/
+│   └── ec2/
+└── scripts/
+    ├── setup-env.sh         # Export Floci env vars
+    └── bootstrap-state.sh   # Create S3 bucket for state
+```
+
+How it fits together:
+
+1. Each stack folder has a `terragrunt.hcl`.
+2. That file `include`s `root.hcl` (shared settings).
+3. It points `terraform.source` at a module under `modules/`.
+4. `security-group` and `ec2` use `dependency` to read outputs from `vpc`.
 
 ## Prerequisites
 
-| Tool        | Purpose                          |
-|-------------|----------------------------------|
-| Docker      | Runs Floci (and EC2 containers)  |
-| Floci CLI   | Start/stop emulator              |
-| Terraform   | Module execution                 |
-| Terragrunt  | DRY config + remote state        |
-| AWS CLI v2  | Bootstrap S3 state bucket        |
-
-Install Floci:
+- Docker
+- [Floci](https://floci.io/aws/#quickstart) CLI
+- Terraform
+- Terragrunt
+- AWS CLI
 
 ```bash
 curl -fsSL https://floci.io/install.sh | sh
-# or: brew install floci-io/floci/floci
 ```
 
-## Environment variables for the emulator
-
-Export these before running AWS CLI, Terraform, or Terragrunt against Floci:
+## Environment variables (Floci)
 
 ```bash
 export AWS_ENDPOINT_URL=http://localhost:4566
@@ -30,183 +47,54 @@ export AWS_SECRET_ACCESS_KEY=test
 export AWS_DEFAULT_REGION=us-east-1
 ```
 
-Or use the helper script:
+Or:
 
 ```bash
 source scripts/setup-env.sh
+# or: eval "$(floci env)"
 ```
 
-With the Floci CLI you can also run:
+## Run
 
 ```bash
-eval "$(floci env)"
-```
-
-That exports the same variables (`AWS_ENDPOINT_URL`, credentials, region).
-
-## Quick start
-
-### 1. Start Floci
-
-**Option A — Floci CLI (recommended)**
-
-```bash
+# 1. Start emulator
 floci start
-# optional persistence across restarts:
-# floci start --persist ./data
-```
 
-**Option B — Docker Compose**
-
-```bash
-docker compose up -d
-```
-
-Verify:
-
-```bash
-floci status
-# or: curl http://localhost:4566
-```
-
-### 2. Load environment variables
-
-```bash
+# 2. Env vars
 source scripts/setup-env.sh
-```
 
-### 3. Bootstrap remote state (S3 + native lockfile)
-
-Terragrunt stores state in Floci S3 with `use_lockfile = true` (no DynamoDB). Bootstrap once:
-
-```bash
-chmod +x scripts/*.sh
+# 3. Create state bucket (once)
 ./scripts/bootstrap-state.sh
+
+# 4. Apply in order
+cd vpc && terragrunt init && terragrunt apply
+cd ../security-group && terragrunt init && terragrunt apply
+cd ../ec2 && terragrunt init && terragrunt apply
 ```
 
-This creates:
-
-- S3 bucket: `terraform-state-local`
-
-### 4. Plan and apply
-
-Apply stacks in order (VPC → Security Group → EC2):
+Or from the repo root:
 
 ```bash
-./scripts/plan-all.sh
-./scripts/apply-all.sh
+terragrunt run --all plan  --working-dir .
+terragrunt run --all apply --working-dir .
 ```
 
-Or run individually:
+## Destroy
 
 ```bash
-cd live/local/us-east-1/vpc
-terragrunt plan
-terragrunt apply
+cd ec2 && terragrunt destroy
+cd ../security-group && terragrunt destroy
+cd ../vpc && terragrunt destroy
 
-cd ../security-group
-terragrunt plan
-terragrunt apply
-
-cd ../ec2
-terragrunt plan
-terragrunt apply
-```
-
-Apply from the repo root with `--terragrunt-working-dir`:
-
-```bash
-terragrunt run --all plan --terragrunt-working-dir live/local/us-east-1
-terragrunt run --all apply --terragrunt-non-interactive --terragrunt-working-dir live/local/us-east-1
-```
-
-## Repository layout
-
-```
-.
-├── root.hcl                    # Remote state, generated provider, shared inputs
-├── _envcommon/                 # DRY Terragrunt configs per module type
-│   ├── vpc.hcl
-│   ├── security-group.hcl
-│   └── ec2.hcl
-├── modules/                    # Reusable Terraform modules (environment-agnostic)
-│   ├── vpc/
-│   ├── security-group/
-│   └── ec2/
-├── live/
-│   ├── local/                  # Floci emulator target
-│   │   ├── env.hcl
-│   │   └── us-east-1/
-│   │       ├── region.hcl
-│   │       ├── vpc/
-│   │       ├── security-group/
-│   │       └── ec2/
-│   └── prod/                   # Stub for real AWS (is_local = false)
-│       ├── env.hcl
-│       └── us-east-1/
-│           └── region.hcl
-├── scripts/
-│   ├── setup-env.sh
-│   ├── bootstrap-state.sh
-│   ├── plan-all.sh
-│   └── apply-all.sh
-└── docker-compose.yml
-```
-
-## How Terragrunt hierarchy works
-
-1. **`root.hcl`** — Included by every stack via `find_in_parent_folders()`. Generates:
-   - `backend.tf` (S3 remote state + native lockfile)
-   - `provider.tf` (Floci endpoints when `is_local = true`)
-2. **`live/local/env.hcl`** — Environment locals: `is_local`, endpoint URL, state bucket.
-3. **`live/local/us-east-1/region.hcl`** — Region locals.
-4. **`_envcommon/*.hcl`** — Module source, dependencies, and default inputs.
-5. **`live/.../<stack>/terragrunt.hcl`** — Thin wrappers that `include` root + envcommon.
-
-## Migrating to real AWS
-
-Module code under `modules/` does not change. To target real AWS:
-
-1. Copy `live/local/` to `live/prod/` (stub already exists).
-2. Edit `live/prod/env.hcl`:
-   - Set `is_local = false`
-   - Set real `aws_account_id` and `state_bucket`
-3. Bootstrap the prod state bucket/table in real AWS (once).
-4. Unset emulator variables (or use a separate AWS profile):
-
-   ```bash
-   unset AWS_ENDPOINT_URL
-   export AWS_PROFILE=your-prod-profile
-   ```
-
-5. Run Terragrunt from `live/prod/us-east-1/...`.
-
-When `is_local = false`, `root.hcl` generates a standard AWS provider with `allowed_account_ids` and no custom endpoints.
-
-## Sample resources deployed
-
-| Stack           | Resources                                              |
-|-----------------|--------------------------------------------------------|
-| VPC             | VPC, public/private subnets, IGW, route tables         |
-| Security Group  | SG with SSH/HTTP ingress from VPC CIDR                 |
-| EC2             | `t3.micro` instance (`ami-amazonlinux2023`) in public subnet |
-
-## Troubleshooting
-
-- **Floci not reachable** — Run `floci start` or `docker compose up -d`.
-- **State bucket missing** — Run `./scripts/bootstrap-state.sh`.
-- **EC2 apply errors** — Ensure Docker socket is mounted (`/var/run/docker.sock`); Floci launches real containers for EC2.
-- **Provider validation errors** — Confirm `is_local = true` in `live/local/env.hcl` so skip flags and endpoints are generated.
-
-## Stop Floci
-
-```bash
 floci stop
-# or: docker compose down
 ```
 
-## References
+## What gets created
 
-- [Floci Quick Start](https://floci.io/aws/#quickstart)
-- [Terraform AWS custom endpoints](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/guides/custom-service-endpoints)
-- [Terragrunt documentation](https://terragrunt.gruntwork.io/docs/)
+| Stack           | Resources                          |
+|-----------------|------------------------------------|
+| vpc             | VPC, public/private subnets, IGW   |
+| security-group  | SG with SSH (22) + HTTP (80)       |
+| ec2             | t3.micro (`ami-amazonlinux2023`)   |
+
+State is stored in Floci S3 bucket `terraform-state-local`.
