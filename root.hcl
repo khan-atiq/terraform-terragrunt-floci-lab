@@ -41,15 +41,18 @@ remote_state {
       encrypt      = true
       use_lockfile = true
     },
-    local.is_local ? {
-      endpoint                    = local.aws_endpoint
-      skip_credentials_validation = true
-      skip_metadata_api_check     = true
-      skip_region_validation      = true
-      skip_requesting_account_id  = true
-      use_path_style              = true
-      force_path_style            = true
-    } : {}
+    {
+      skip_credentials_validation = local.is_local
+      skip_metadata_api_check     = local.is_local
+      skip_region_validation      = local.is_local
+      skip_requesting_account_id  = local.is_local
+      use_path_style              = local.is_local
+    },
+    {
+      endpoints = local.is_local ? {
+        s3 = local.aws_endpoint
+      } : {}
+    }
   )
 }
 
