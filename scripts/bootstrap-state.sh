@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=setup-env.sh
 source "${SCRIPT_DIR}/setup-env.sh"
 
-STATE_BUCKET="${STATE_BUCKET:-terraform-statefile-local}"
+STATE_BUCKET="${STATE_BUCKET:-terraform-state-local}"
 REGION="${AWS_DEFAULT_REGION:-us-east-1}"
 
 echo "Bootstrapping state bucket against ${AWS_ENDPOINT_URL} ..."

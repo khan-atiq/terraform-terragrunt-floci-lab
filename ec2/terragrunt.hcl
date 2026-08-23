@@ -33,6 +33,7 @@ inputs = {
   name                   = "lab-web-01"
   ami                    = "ami-amazonlinux2023"
   instance_type          = "t3.micro"
+  key_name               = "id_test"
   subnet_id              = dependency.vpc.outputs.public_subnet_ids[0]
   vpc_security_group_ids = [dependency.security_group.outputs.security_group_id]
 

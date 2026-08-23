@@ -24,6 +24,12 @@ variable "vpc_security_group_ids" {
   type        = list(string)
 }
 
+variable "key_name" {
+  description = "SSH key pair name (import into Floci with aws ec2 import-key-pair)."
+  type        = string
+  default     = null
+}
+
 variable "environment" {
   description = "Environment name."
   type        = string
